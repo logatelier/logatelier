@@ -1,0 +1,38 @@
+name: Report a problem
+description: Something in LogAtelier does not work as you expect.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not include any customer, company or personal data**, in what you type or in the logs and pictures you attach. Anyone can read what you post. If the problem needs log lines, a few made-up lines of the same shape are enough.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What did you do?
+      description: The steps, in order.
+      placeholder: |
+        1. Opened a file with File → Open files…
+        2. Typed level:error in the query bar
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: seen
+    attributes:
+      label: What did you see?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: As Help → About LogAtelier shows it.
+      placeholder: 1.0.0
+    validations:
+      required: true

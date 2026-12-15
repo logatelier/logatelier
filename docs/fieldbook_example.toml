@@ -1,0 +1,782 @@
+# A complete fieldbook, to read, copy and change. Everything in it is made up.
+#
+# A fieldbook says what the values in your log lines mean, and LogAtelier shows a label beside
+# each one. The log itself is never changed.
+#
+#   Log    [CabinLights] lamp 2 is 1
+#   Shows  lamp 2 ‹Rear› is 1 ‹On›
+#
+# In this file, "Log" is a line as it was logged: in [ ] its tag (or its DLT IDs), then its
+# message. "Shows" is that message as LogAtelier shows it.
+#
+# To use a fieldbook
+#   - Choose File > Manage decoders..., click Add fieldbook file... and pick the file. LogAtelier
+#     reads it where it is, follows every save, and never writes it.
+#   - A file with a mistake says what is wrong and on which line, on its row and on the status
+#     line. Its last good text keeps labelling until you fix it.
+#   - Or click Add fieldbooks folder... and pick a folder of fieldbooks, such as your team's on a
+#     share. LogAtelier reads it where it is, follows every save, and never writes in it. It reads
+#     the folder's .toml files, not its subfolders, so keep fieldbooks in a folder of their own.
+#   - Keep everything a line needs (its types, groups and messages) in one fieldbook. A file
+#     added on its own is a fieldbook of its own. In a folder, the files with the same name make
+#     one: write each type, group and message once, even across the files of one fieldbook.
+#   - View > Labels on values turns the labels on and off. label:Rear in the query bar finds the
+#     lines with that label. It finds the names of values, bits and messages, not a field's
+#     name, or a number or a text read from a payload.
+#
+# To write a fieldbook
+#   - Only the settings shown in this file exist. A misspelled one is refused, never ignored.
+#   - The names of types, groups, messages, fields and values are yours to choose. Only {hex}
+#     and {id} have a meaning of their own in a line.
+#   - You can write the parts in any order, with one exception: if two [[lines]] label the same
+#     value, the first one wins. If two read the same payload, the first that has a message for
+#     its ID is shown, even in one file; where none has one, the first.
+#   - Most fieldbooks only need parts 1 to 3. Parts 4 to 7 are for payloads: bytes logged in hex.
+
+
+# ==== 1. The top of the file ======================================================================
+
+format  = "logatelier-fieldbook"   # always this
+version = 1                        # always 1
+name    = "Fieldbook example"      # the name LogAtelier shows for this fieldbook
+
+# The next four are optional, and only for payloads (parts 4 to 7).
+endian    = "le"                   # the order of a number's bytes: "le" (lowest byte first, used
+                                   # if you leave this out) or "be" (highest byte first)
+row_value = "label"                # how payload fields show in the log:
+                                   #   "label"       a label after the bytes (used if you leave
+                                   #                 this out)
+                                   #   "replace"     the value in place of the bytes, over a
+                                   #                 dotted line. Point at it to see the
+                                   #                 bytes. A value with no name, whose
+                                   #                 number isn't shown, keeps its bytes and
+                                   #                 gets a label. So do bits, if any part
+                                   #                 of their value can't be shown.
+                                   #   "panel only"  nothing beside the bytes
+                                   # Whichever it is, the Selected line panel lists every field
+                                   # of the line, under Fieldbook: its name, its value and its
+                                   # number, like State: Open (1).
+number   = "none"                 # what a value with no name shows:
+                                   #   "none"        nothing but its field's name, like Force
+                                   #                 (used if you leave this out)
+                                   #   "decimal"     its number, like Force: 300
+                                   #   "hex"         its number in hex, like Force: 0x012C
+                                   # Hex is the number, not a copy of its bytes: bytes 2C 01
+                                   # are 0x012C (300) with endian "le", and 0x2C01 (11265)
+                                   # with "be".
+name_with_value = true             # whether names come before a value, to say which one it is:
+                                   #   true          its field's name does, like Mode: Cooling
+                                   #                 (used if you leave this out), with its
+                                   #                 number in a list: Mode [2]: Heating
+                                   #   false         the value alone, like Cooling. A value with
+                                   #                 nothing else to show still shows its
+                                   #                 field's name.
+                                   # A field can have its own row_value, number and
+                                   # name_with_value (part 6). The groups a value is in
+                                   # are named only where a group says
+                                   # name_with_value = true: Zone [1] Mode: Heating.
+
+
+# ==== 2. Values in a line =========================================================================
+
+# "line" is the whole message, except that the message can end in extra spaces, which you
+# can't see. Text must match exactly, capital letters included, and so must any spaces you
+# write. {lamp} is a value, and [types.lamp] says what its codes mean.
+#
+#   Log    [CabinLights] lamp 1 is 0
+#   Shows  lamp 1 ‹Front› is 0 ‹Off›
+
+[[lines]]
+tag  = "CabinLights"               # only lines with this tag (part 3: a list, and other choices)
+line = "lamp {lamp} is {lamp_state}"
+
+[types.lamp]
+names = { 1 = "Front", 2 = "Rear" }
+
+[types.lamp_state]
+names = { 0 = "Off", 1 = "On" }
+
+
+# {*} is any text, up to the text written after it. At the end of a line, it is all the rest.
+# "written" says how the log writes a value:
+#   "decimal"  12 or -1        "hex0x"  0x1F        "hex"  1F        "text"  any words
+# Without "written", it is worked out from the codes: "hex0x" if they all start with 0x,
+# "decimal" if they are all whole numbers, otherwise "text".
+#
+# "desc" says in your own words what a line or a type is about, and "descs" what each code
+# means and what to check. A code in "descs" is written as in "names" and must have a name
+# there. Each is plain text, up to 500 characters. Text in """ can go over several lines,
+# and its line breaks are kept, its tabs too (shown 8 spaces wide). All of them are optional.
+#
+#   Log    [BootCheck] step load maps ended with code -1 after 12 ms
+#   Shows  step load maps ended with code -1 ‹Failed› after 12 ms
+
+[[lines]]
+tag  = "BootCheck"
+line = "step {*} ended with code {boot_result} after {*}"
+desc = "The boot check runs each startup step in turn and logs how each one ended."
+
+[types.boot_result]
+written = "decimal"
+names   = { -1 = "Failed", 0 = "OK", 3 = "Timeout" }
+desc    = "How a startup step ended."
+descs   = { -1 = "The step stopped with an error. The lines just before it say which.", 3 = """
+The step took longer than its time limit and was stopped.
+Check what it waits for, such as a disk or the network.""" }
+
+
+# "values" gives a value a type with another name, so two values can use one type.
+# These codes are hex without 0x. Put codes like these in quotes.
+#
+#   Log    [FanControl] fan level 0a -> 0f
+#   Shows  fan level 0a ‹Low› -> 0f ‹High›
+
+[[lines]]
+tag    = "FanControl"
+line   = "fan level {old} -> {new}"
+values = { old = "fan_level", new = "fan_level" }
+
+[types.fan_level]
+written = "hex"
+names   = { "0a" = "Low", "0f" = "High" }
+
+
+# "flags" names bits instead of whole codes. A value shows the name of each of its flags, and
+# any bits left over in hex. 0x0 is the name for "no bits set". A type has names or flags,
+# not both.
+#
+#   Log    [FanControl] fan flags 0x19
+#   Shows  fan flags 0x19 ‹Running | Boost | 0x8›
+#
+#   Log    [FanControl] fan flags 0x0
+#   Shows  fan flags 0x0 ‹None›
+
+[[lines]]
+tag  = "FanControl"
+line = "fan flags {fan_flags}"
+
+[types.fan_flags]
+written = "hex0x"
+flags   = { 0x0 = "None", 0x1 = "Running", 0x10 = "Boost" }
+
+
+# A text value runs up to the text written after it, or to the end of the message (but not
+# into spaces there). It must match its code exactly, capital letters included.
+#
+#   Log    [MediaSource] source is bt
+#   Shows  source is bt ‹Bluetooth›
+
+[[lines]]
+tag  = "MediaSource"
+line = "source is {media_source}"
+
+[types.media_source]
+written = "text"
+names   = { bt = "Bluetooth", usb = "USB stick" }
+
+
+# Sometimes {*} or a text value holds the same text that is written after it. A number after
+# the * says how many times to pass that text. Here, {*1} and {side*1} each pass one " - ".
+#
+#   Log    [RoadInfo] road A1 - north - 2
+#   Shows  road A1 - north - 2 ‹Busy›
+#
+#   Log    [RoadInfo] side front - left - open
+#   Shows  side front - left ‹Door 1› - open
+
+[[lines]]
+tag  = "RoadInfo"
+line = "road {*1} - {road_state}"
+
+[[lines]]
+tag  = "RoadInfo"
+line = "side {side*1} - {*}"
+
+[types.road_state]
+names = { 1 = "Clear", 2 = "Busy" }
+
+[types.side]
+names = { "front - left" = "Door 1" }
+
+
+# For a { in the log itself, write \{ . For a \ , write \\ . Put such a line in single quotes:
+# in double quotes, TOML needs every \ written twice.
+#
+#   Log    [ModeInfo] mode={0b} from car\modes
+#   Shows  mode={0b ‹Manual›} from car\modes
+
+[[lines]]
+tag  = "ModeInfo"
+line = 'mode=\{{mode}} from car\\modes'
+
+[types.mode]
+written = "hex"
+names   = { "0a" = "Auto", "0b" = "Manual" }
+
+
+# ==== 3. Which lines an entry is for ==============================================================
+
+# With no tag and no DLT IDs, an entry is for every line, whoever logged it. Only the text
+# decides, so use text that no other line has.
+#
+#   Log    [AnyTag] example battery state 1
+#   Shows  example battery state 1 ‹Charging›
+
+[[lines]]
+line = "example battery state {battery_state}"
+
+[types.battery_state]
+names = { 0 = "Idle", 1 = "Charging" }
+
+
+# "tag" can be a list: the entry is for the lines of each tag in it, so a line logged the same
+# way under several tags is written once. A list holds 1 to 64 tags, none twice, in any order.
+# Where LogAtelier shows more than two, it says the first two and how many more.
+#
+#   Log    [DoorFront] latch 1
+#   Shows  latch 1 ‹Locked›
+#
+#   Log    [DoorRear] latch 0
+#   Shows  latch 0 ‹Open›
+
+[[lines]]
+tag  = ["DoorFront", "DoorRear"]
+line = "latch {latch}"
+
+[types.latch]
+names = { 0 = "Open", 1 = "Locked" }
+
+
+# For a DLT log, give the ECU, application (apid) or context (ctid) ID: one, two or all three.
+# An ID you leave out can be anything. Each ID is 1 to 4 characters. An entry has a tag or
+# DLT IDs, not both.
+#
+#   Log    [DLT: TCU1 TELE NET] signal 1
+#   Shows  signal 1 ‹Weak›
+
+[[lines]]
+ecu  = "TCU1"
+apid = "TELE"
+ctid = "NET"
+line = "signal {signal}"
+
+[types.signal]
+names = { 1 = "Weak", 2 = "Good" }
+
+
+# "replaces" puts your entry in place of one from another fieldbook. LogAtelier adds it for you
+# when you save your own version of a shared decoder, so you rarely need to write it. It has:
+#   document  the other fieldbook's name
+#   tag       the other entry's tag or list of tags, or its ecu, apid and ctid (none if it has none)
+#   line      the other entry's line, with the same text and marks
+# It only works on fieldbooks read after this one. Yours is read first, then the files added
+# in the order you added them, then the folders. The other fieldbook's other entries still work.
+#
+#   Log    [CabinLights] dimmer 2
+#   Shows  dimmer 2 ‹Night›
+
+[[lines]]
+tag      = "CabinLights"
+line     = "dimmer {dimmer}"
+replaces = { document = "Cabin lights", tag = "CabinLights", line = "dimmer {level}" }
+
+[types.dimmer]
+names = { 1 = "Day", 2 = "Night" }
+
+
+# ==== 4. Lines with a payload =====================================================================
+
+# {hex} is a payload: bytes of two hex digits, with one space between them, like 01 02 0A,
+# or written together, like 01020A (four digits or more, an even number). Either way the
+# bytes are read in the order written. {hex} takes all the bytes there, even ones your
+# message doesn't describe, and then the rest of the line must match. If the log has other
+# text after the payload, write {*} for it:
+#
+#   Log    [ClimateProbe] probe: 11 E8 03 (ok)
+#   Shows  probe: 11 ‹Sensor› E8 03 ‹Reading› (ok)
+#
+# Written together, a label sits right after its bytes, and a value shown in place of its
+# bytes (row_value = "replace", part 1) keeps a space from the digits or the value beside it:
+#
+#   Log    [ClimateProbe] probe: 11E803 (ok)
+#   Shows  probe: 11‹Sensor›E803‹Reading› (ok)
+#
+# A payload written after 0x, like 0x01020A, is read with line = "rx 0x{hex}".
+
+[[lines]]
+tag  = "ClimateProbe"
+line = "probe: {hex}{*}"
+
+# A payload holds a message (part 7), and the message's ID says which one. There are four
+# ways to find it. (The line above uses the first.)
+
+# First way: the payload's first byte is the ID.
+#
+#   Log    [ClimateBus] frame: 11 E8 03
+#   Shows  frame: 11 ‹Sensor› E8 03 ‹Reading›
+#
+# If no message has that ID, the row shows the ID and leaves the other bytes as they are.
+#
+#   Log    [ClimateBus] frame: 99 01 02
+#   Shows  frame: 99 ‹Message id: 0x99› 01 02
+
+[[lines]]
+tag  = "ClimateBus"
+line = "frame: {hex}"
+
+# Second way: each payload starts with the same fields, its header. "header" names a group
+# (part 6), and "id" names the number field in it that holds the ID.
+#
+#   Log    [ClimateNet] rx len=8 data=08 07 00 01 02 02 E6 00
+#   Shows  rx len=8 data=08 07 00 01 02 ‹Message ID: Set point› 02 ‹Source: Phone app› E6 00 ‹Target›
+
+[[lines]]
+tag    = "ClimateNet"
+line   = "rx len={*} data={hex}"
+header = "net header"
+id     = "Message ID"
+
+# Third way: the line itself gives the ID, as {id}, in decimal (5) or hex with 0x (0x05).
+# The payload can still start with a header. "header" is optional here, and there is no "id".
+#
+#   Log    [ClimateCan] id=0x05 data=2A 01 FF 00 01 E2 40
+#   Shows  id=0x05 data=2A ‹Counter› 01 ‹Driver door: Open› FF ‹Passenger door: Not available› 00 01 E2 40 ‹Odometer: 123456›
+
+[[lines]]
+tag    = "ClimateCan"
+line   = "id={id} data={hex}"
+header = "counter"
+
+# A line that writes the ID another way, such as hex without 0x, makes it a value (part 2) and
+# names it with "id". Here 10 is read as hex, so the message is Sensor (0x10), not 0x0A.
+#
+#   Log    [ClimateDiag] diag 10: E8 03
+#   Shows  diag 10: E8 03 ‹Reading›
+
+[[lines]]
+tag  = "ClimateDiag"
+line = "diag {unit}: {hex}"
+id   = "unit"
+
+[types.unit]
+written = "hex"
+
+# Fourth way: there is no ID, and the payload is always the same message. A header is
+# optional here too.
+#
+#   Log    [SeatBus] position: 5B 0A 44 65 6D 6F 3B
+#   Shows  position: 5B ‹Seat: Heater on | Belt fastened | Seat level=6 – outside 0–5 | Memory=2› 0A ‹Track› 44 65 6D 6F 3B ‹Profile: Demo›
+
+[[lines]]
+tag     = "SeatBus"
+line    = "position: {hex}"
+message = "Seat position"
+
+# A long message may be logged over several lines. Say how its lines are told apart, and
+# LogAtelier reads their payloads as one message. A label shows on the line that has the last
+# byte of its value, so a value cut in two shows on the second line. Click any of the lines,
+# and the Selected line panel lists them all, with every field of the message.
+#
+# Here each line ends with its number in the message: 0, then 1, then 2. The header is only
+# on the first line.
+#
+#   Log    [ClimateReply] reply 10: 20 0C 43 4C 49 4D part 0
+#          [ClimateReply] reply 10: 41 54 45 2D 30 31 E8 part 1
+#          [ClimateReply] reply 10: 03 part 2
+#   Shows  reply 10: 20 ‹Message ID: Unit info› 0C 43 4C 49 4D part 0
+#          reply 10: 41 54 45 2D 30 31 ‹Serial: CLIMATE-01› E8 part 1
+#          reply 10: 03 ‹Hours: 1000› part 2
+#
+# The settings:
+#   counter    The line's number in its message. Each next line has the next number.
+#   first      The number the first line has: 0 if you leave it out.
+#   length     How many bytes the message has after its header, on all its lines together: here
+#              0C, so 12. Write it if your log has it: the message then ends with its last byte.
+#              Without it, a message ends where the next one starts, or where the log file ends.
+#   pieces_of  Tells messages logged at the same time apart: the lines of one message have the
+#              same number here. In this log it is the unit, 10.
+#
+# counter, length and pieces_of each name a value of the line (part 2) or a field of the
+# header, and it must be a whole number. For a value, its type says how it is written.
+
+[[lines]]
+tag       = "ClimateReply"
+line      = "reply {unit}: {hex} part {part}"
+header    = "reply header"
+id        = "Message ID"
+counter   = "part"
+length    = "Data length"
+pieces_of = "unit"
+
+[types.part]
+written = "decimal"
+
+# If every line starts with the header, write repeat_header = true. The header can then hold
+# the counter, and "pieces_of" too. Here the first line's number is 1.
+#
+#   Log    [ClimateFrame] frame 20 01 0C 43 4C 49 4D 41 54
+#          [ClimateFrame] frame 20 02 0C 45 2D 30 31 E8 03
+#   Shows  frame 20 ‹Message ID: Unit info› 01 0C 43 4C 49 4D 41 54
+#          frame 20 02 0C 45 2D 30 31 ‹Serial: CLIMATE-01› E8 03 ‹Hours: 1000›
+
+[[lines]]
+tag           = "ClimateFrame"
+line          = "frame {hex}"
+header        = "frame header"
+id            = "Message ID"
+counter       = "Part"
+first         = 1
+length        = "Data length"
+repeat_header = true
+
+# If the lines have no number, but the later ones start with other words, write those with
+# "continues". It has one {hex}, and the same values as "line", if that has any.
+#
+#   Log    [ClimateDump] unit: 43 4C 49 4D 41 54
+#          [ClimateDump] more: 45 2D 30 31 E8 03
+#   Shows  unit: 43 4C 49 4D 41 54
+#          more: 45 2D 30 31 ‹Serial: CLIMATE-01› E8 03 ‹Hours: 1000›
+
+[[lines]]
+tag       = "ClimateDump"
+line      = "unit: {hex}"
+continues = "more: {hex}"
+message   = "Unit info"
+
+# Good to know:
+#   - Other lines in between don't matter. Only lines with the same tag and process, or the same
+#     DLT IDs, are put together. The thread must be the same too, unless you use "pieces_of" or
+#     the line itself gives the ID.
+#   - Each line must have whole bytes: both digits of a byte on one line.
+#   - If a line is missing, the fields before it still show. The ones after it don't.
+#   - If two [[lines]] have the same "line" text, write these settings the same in both.
+
+
+# ==== 5. Types for payload fields =================================================================
+
+# In a payload, a type also needs its size, as "type":
+#   u1 to u8  a number of 1 to 8 bytes, 0 or more
+#   s1 to s8  a number of 1 to 8 bytes that can be negative
+# A value shows its field's name, unless name_with_value is false, and then the name of its
+# code. If its code has no name, it shows its number if "number" says so, or just its field's
+# name.
+#
+# Codes can be decimal or hex with 0x, so 10 is the byte 0A, and the byte 10 is 0x10. The
+# same goes for message IDs (part 7) and for the cases of "choose" (part 6). For codes only,
+# written = "hex" in the type reads them as hex without 0x. "desc" and "descs" are as in
+# part 2.
+
+[types.DoorState]
+type  = "u1"
+names = { 0 = "Closed", 1 = "Open", 0xFF = "Not available" }
+descs = { 0xFF = "The door's sensor sent no reading. Check its plug in the door." }
+
+[types.Distance]
+type   = "u4"
+endian = "be"                      # this type's own byte order
+
+[types.Zone]
+type  = "u1"
+names = { 1 = "Driver", 2 = "Passenger" }
+
+[types.Source]
+type  = "u1"
+names = { 1 = "Front panel", 2 = "Phone app" }
+
+[types.EventType]
+type  = "u1"
+names = { 1 = "Fan speed", 2 = "Trip" }
+
+# "range" is the lowest and highest number you expect. A number outside it says so where it
+# shows, as "Seat level=6 – outside 0–5" does in part 4: in the log when "number" shows it, and
+# in the Selected line panel, which shows every number with no name. The value itself never
+# changes.
+[types.SeatLevel]
+type  = "u1"
+range = [0, 5]
+
+
+# ==== 6. Fields and groups ========================================================================
+
+# A group is a list of fields that headers, messages and other groups can use. Each field is
+# written as { name = ..., type = ... }. Its type can be:
+#   u1 to u8, s1 to s8, or one of your types from part 5
+#   "text"   letters
+#   "bits"   single bits and ranges of bits
+#   "skip"   bytes to pass over, with no label
+# Instead of a type, a field can have "group" or "choose" (below).
+#
+# The other settings a field can have:
+#   at         The byte where the field starts, counted from 0 at the start of its group or
+#              message. A message starts after its header, or after its ID if that is the
+#              first byte. "at" never moves a field. It only checks your file: if the fields
+#              before it end at a different byte, the file is refused. After a field whose
+#              size can change, "at" is not checked. Not for "group" or "choose".
+#   endian     This field's byte order. It wins over the type's, which wins over the top of
+#              the file's. Only for numbers and bits.
+#   row_value  As at the top of the file, for this field. Only for numbers, text and bits.
+#   number     As at the top of the file, for this field. Only for numbers and bits. With
+#              "none", a range of bits with no name for its value shows nothing: its own name
+#              alone would look like a bit that is 1.
+#   name_with_value
+#              As at the top of the file, for this field's name. Not for skip or "choose".
+#              With "group", it is for the group's name (with its number in a list), which
+#              shows only with true, whatever the top of the file says: two doors of one group
+#              told apart, Front left State: Open. Each field in the group follows its own
+#              setting. For bits, it is also for the name of a range of bits, but a
+#              range that shows its number keeps its name. A range's value comes after its
+#              name and "=", and the parts are joined by " | ", as flags are: Climate:
+#              Mode=Eco | Defrost. A range named as its field is (case aside) says the name
+#              once: Mode: Eco, not Mode: Mode=Eco.
+#   size      How many bytes: a number, the name of a field, or "end" (all that is left).
+#              For text, skip and choose. Bits take only a number, from 1 to 8.
+#   repeat     Reads the field more than once: a number of times, the name of a field that
+#              holds the count, or "end" (until the payload, or the bytes "choose" gives it,
+#              run out). Not for "choose".
+#   until      A byte that ends something, from 0x00 to 0xFF. See each use below.
+#   desc       What the field means, in your own words, as in part 2. Not for skip.
+#
+# A field named in size, repeat or choose must be a number that comes earlier: in the same
+# group or message, in one that uses it, or in the header. A field used as a size or a count
+# shows no label of its own.
+
+[[group]]
+name   = "net header"
+fields = [
+  { name = "Length",     at = 0, type = "u1", row_value = "panel only" },
+  { name = "Counter",    at = 1, type = "u1", row_value = "panel only" },
+  { name = "Spare",      at = 2, type = "skip", size = 1 },
+  { name = "Message ID", at = 3, type = "u2", endian = "be" },
+  { name = "Source",     at = 5, type = "Source" },
+]
+
+[[group]]
+name   = "counter"
+fields = [ { name = "Counter", type = "u1" } ]
+
+[[group]]
+name   = "reply header"
+fields = [
+  { name = "Message ID",  type = "u1" },
+  { name = "Data length", type = "u1", row_value = "panel only" },
+]
+
+[[group]]
+name   = "frame header"
+fields = [
+  { name = "Message ID",  type = "u1" },
+  { name = "Part",        type = "u1", row_value = "panel only" },
+  { name = "Data length", type = "u1", row_value = "panel only" },
+]
+
+[[group]]
+name   = "zone"
+fields = [
+  { name = "Zone ID", type = "Zone" },
+  { name = "Offset",  type = "s1" },
+]
+
+[[group]]
+name   = "reading"
+fields = [
+  { name = "Channel", type = "u1" },
+  { name = "Value",   type = "u2" },
+]
+
+[[group]]
+name   = "fan"
+fields = [ { name = "Speed", type = "u2" } ]
+
+# With "until" on a [[group]], the fields are read first, and then the group ends at the next
+# 0xFF byte. Any bytes between them are left as they are.
+[[group]]
+name   = "record"
+until  = 0xFF
+fields = [
+  { name = "Kind",  type = "u1" },
+  { name = "Value", type = "u2" },
+]
+
+# "choose" uses an earlier field's value to decide what comes next. Each case is the name of
+# a group or message, or one field written in place. "other" is for every other value: "raw"
+# (used if you leave it out) leaves the bytes as they are, or name a group or message. "size"
+# is how many bytes the choice takes. Without it, the choice takes all the bytes left.
+[[group]]
+name   = "event"
+fields = [
+  { name = "Type",   type = "EventType" },
+  { name = "Length", type = "u1" },
+  { name = "Data",   choose = "Type", size = "Length", cases = { 1 = "fan", 2 = { name = "Distance", type = "u4" } }, other = "raw" },
+]
+
+
+# ==== 7. Messages =================================================================================
+
+# Numbers, bits and skipped bytes. Bit 0 is the lowest bit. A single bit shows its name when
+# it is 1. A message can have a "desc", as a line can (part 2).
+#
+#   Log    [ClimateBus] frame: 01 FB FF 00 01 E2 40 01 02 AA AA
+#   Shows  frame: 01 ‹Status› FB FF ‹Temperature: -5› 00 01 E2 40 ‹Uptime: 0x0001E240› 01 02 ‹State: Compressor on | Defrost› AA AA
+
+[[message]]
+name   = "Status"
+id     = 0x01
+desc   = "The climate controller sends this once a second while the car is on."
+fields = [
+  { name = "Temperature", type = "s2", number = "decimal", desc = "Inside the car, in degrees Celsius." },
+  { name = "Uptime",      type = "u4", endian = "be", number = "hex" },
+  { name = "State",       type = "bits", size = 2, bits = { 0 = "Compressor on", 9 = "Defrost" } },
+  { name = "Reserved",    type = "skip", size = 2 },
+]
+
+# A list with its count before it, then bytes to skip up to the end. A label says a group's
+# name only where the group says name_with_value = true, as Zone does: each label then says
+# which item its value is in.
+#
+#   Log    [ClimateBus] frame: 02 02 01 FE 02 03 12 34
+#   Shows  frame: 02 ‹Zones› 02 01 ‹Zone [1] Zone ID: Driver› FE ‹Zone [1] Offset› 02 ‹Zone [2] Zone ID: Passenger› 03 ‹Zone [2] Offset› 12 34
+
+[[message]]
+name   = "Zones"
+id     = 0x02
+fields = [
+  { name = "Zone count", type = "u1" },
+  { name = "Zone",       group = "zone", repeat = "Zone count", name_with_value = true },
+  { name = "Checksum",   type = "skip", size = "end" },
+]
+
+# Text has a size, or an "until" byte that ends it, but not both. It is read as UTF-8 unless
+# "encoding" is "latin-1". Version is shown in place of its bytes.
+#
+#   Log    [ClimateBus] frame: 03 04 44 65 6D 6F 76 32 00 53 FC 64 4F 4B
+#   Shows  frame: 03 ‹Texts› 04 44 65 6D 6F ‹Name: Demo› Version: v2 53 FC 64 ‹Region: Süd› 4F 4B ‹Note: OK›
+
+[[message]]
+name   = "Texts"
+id     = 0x03
+fields = [
+  { name = "Name length", type = "u1" },
+  { name = "Name",        type = "text", size = "Name length" },
+  { name = "Version",     type = "text", until = 0x00, row_value = "replace" },
+  { name = "Region",      type = "text", size = 3, encoding = "latin-1" },
+  { name = "Note",        type = "text", size = "end" },
+]
+
+# A list up to the end. Each item is the group "event", which uses "choose" (part 6). Its
+# third item has a type with no case, so its data stays in hex.
+#
+#   Log    [ClimateBus] frame: 04 01 02 64 00 02 04 40 E2 01 00 7F 02 AB CD
+#   Shows  frame: 04 ‹Events› 01 ‹Type: Fan speed› 02 64 00 ‹Speed› 02 ‹Type: Trip› 04 40 E2 01 00 ‹Distance› 7F ‹Type› 02 AB CD
+
+[[message]]
+name   = "Events"
+id     = 0x04
+fields = [ { name = "Event", group = "event", repeat = "end" } ]
+
+# Your own types, with "at" checking where each field starts. The third way in part 4 shows
+# this message in a line.
+
+[[message]]
+name   = "Doors"
+id     = 0x05
+fields = [
+  { name = "Driver door",    at = 0, type = "DoorState" },
+  { name = "Passenger door", at = 1, type = "DoorState" },
+  { name = "Odometer",       at = 2, type = "Distance", number = "decimal" },
+]
+
+# With "until" on a field that has "group", the list ends where an item would start with this
+# byte. The byte is not an item, and more fields can follow it.
+#
+#   Log    [ClimateBus] frame: 06 01 0A 00 02 14 00 FF 07
+#   Shows  frame: 06 ‹Readings› 01 ‹Channel› 0A 00 ‹Value› 02 ‹Channel› 14 00 ‹Value› FF 07 ‹Sequence›
+
+[[message]]
+name   = "Readings"
+id     = 0x06
+fields = [
+  { name = "Reading",  group = "reading", until = 0xFF },
+  { name = "Sequence", type = "u1" },
+]
+
+# A list of exactly four. A single field can repeat too. With name_with_value = false, each
+# label is the number alone, without "Pressure [1]: " before it.
+#
+#   Log    [ClimateBus] frame: 07 20 21 1F 22
+#   Shows  frame: 07 ‹Tires› 20 ‹32› 21 ‹33› 1F ‹31› 22 ‹34›
+
+[[message]]
+name   = "Tires"
+id     = 0x07
+fields = [ { name = "Pressure", type = "u1", repeat = 4, number = "decimal", name_with_value = false } ]
+
+# A list with both a count and an "until" byte ends at whichever comes first. This one says
+# there are three items, but ends after one.
+#
+#   Log    [ClimateBus] frame: 08 03 01 0A 00 FF
+#   Shows  frame: 08 ‹Batch› 03 01 ‹Channel› 0A 00 ‹Value› FF
+
+[[message]]
+name   = "Batch"
+id     = 0x08
+fields = [
+  { name = "Item count", type = "u1" },
+  { name = "Item",       group = "reading", repeat = "Item count", until = 0xFF },
+]
+
+# A list of "record" groups. Each one ends at its own 0xFF byte (part 6). The first has an
+# extra byte, AA, before it.
+#
+#   Log    [ClimateBus] frame: 09 01 0A 00 AA FF 02 14 00 FF
+#   Shows  frame: 09 ‹Records› 01 ‹Kind› 0A 00 ‹Value› AA FF 02 ‹Kind› 14 00 ‹Value› FF
+
+[[message]]
+name   = "Records"
+id     = 0x09
+fields = [ { name = "Record", group = "record", repeat = "end" } ]
+
+# One message can have several IDs. The first way in part 4 shows this one in a line.
+
+[[message]]
+name   = "Sensor"
+id     = [0x10, 0x11, 0x12]
+fields = [ { name = "Reading", type = "u2" } ]
+
+# An ID can be more than one byte, if it is in the line or its header field is big enough.
+# The second way in part 4 shows this message in a line.
+
+[[message]]
+name   = "Set point"
+id     = 0x0102
+fields = [ { name = "Target", type = "s2" } ]
+
+# The message that part 4 shows over several lines.
+
+[[message]]
+name   = "Unit info"
+id     = 0x20
+fields = [
+  { name = "Serial", type = "text", size = 10 },
+  { name = "Hours",  type = "u2", number = "decimal" },
+]
+
+# A message with no ID, for the fourth way in part 4. A single bit has just a name. A range of
+# bits, like "2-4", is a number: it has a name, and can have a type. "number" makes the two
+# ranges here show. "until" ends the text at a ; (0x3B).
+
+[[message]]
+name   = "Seat position"
+fields = [
+  { name = "Seat",    type = "bits", size = 1, number = "decimal", bits = { 0 = "Heater on", 1 = "Belt fastened", "2-4" = { name = "Seat level", type = "SeatLevel" }, "5-7" = { name = "Memory" } } },
+  { name = "Track",   type = "u1" },
+  { name = "Profile", type = "text", until = 0x3B },
+]
+
+
+# ==== Limits ======================================================================================
+
+# A file can be up to 4 MB. All the fieldbooks you use can have up to 500 [[lines]] together.
+# A description ("desc" or one of "descs") can have up to 500 characters.
+# A row shows the labels of a payload's first 64 labeled fields. A bits field can have up to
+# 64 bits and ranges of bits. A message can have groups in groups, up to 30 deep. A message
+# logged over several lines can have up to 64 lines and 64 KB.
